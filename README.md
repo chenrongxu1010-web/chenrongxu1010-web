@@ -1,65 +1,46 @@
 # 陈荣旭 · MCU / 嵌入式软件实习
 
-**四川农业大学（211） · 物联网工程本科 · 2028 届**
+四川农业大学 · 物联网工程本科 · 2028 届<br>
+**地点不限 · 可随时到岗 · 可全职实习 6 个月** · [邮箱联系](mailto:Rongxu1126@foxmail.com)
 
-地点不限 · 可随时到岗 · 可全职实习 6 个月
+主要做 **C、STM32 和 FreeRTOS** 开发。从裸机外设驱动到多任务应用，实践过 I2C / SPI 通信、任务间同步，以及使用 UART 日志和逻辑分析仪排查板级问题。
 
-[邮箱联系](mailto:Rongxu1126@foxmail.com) · [STM32 + FreeRTOS 项目](https://github.com/chenrongxu1010-web/stm32-environment-monitor) · [小禾校园搭子](https://github.com/chenrongxu1010-web/campus-assistant-prototype)
+## [STM32 + FreeRTOS 环境监测与报警终端](https://github.com/chenrongxu1010-web/stm32-environment-monitor)
 
-我围绕 **C、STM32 和 FreeRTOS** 做嵌入式开发实践：从外设驱动与裸机主循环，逐步完成五任务环境监测工程，使用消息队列分发数据、Mutex 保护共享总线、信号量连接中断与任务，并结合 UART 和逻辑分析仪排查板级问题。
+在 **NUCLEO-F401RE** 上用 AHT20 采集温湿度，驱动 OLED 显示、串口输出和蜂鸣器报警。项目从裸机主循环演进为 CMSIS-RTOS2 调度的五任务固件。
 
-## STM32 + FreeRTOS 多任务环境监测与报警终端
+- **五任务、三路队列。** 采集、显示、报警、UART 和按键各有独立任务。采集数据分别投递到三路容量为 5 的队列，记录各路投递失败次数，并监测五个任务的栈高水位。
+- **共享总线与报警。** 用 Mutex 保护 AHT20 和 OLED 共用的 I2C 总线。EXTI 按键消抖后通过二值信号量通知任务。温湿度任一项达到触发阈值即报警，两项均满足恢复条件才解除。
+- **板级调试。** 用 PulseView 解码 W25Q64 的 SPI 事务，结合串口日志和状态寄存器排查通信与接线。历史采集中读到的 JEDEC ID 为 `EF 40 17`。
 
-个人项目 · NUCLEO-F401RE / ARM Cortex-M4
+正常、队列压力和 Flash 只读捕获三种配置均有实际构建记录，**0 errors / 0 warnings**（2026-11-22）。默认固件使用 RAM 阈值，Flash 擦写可靠性和掉电持久性仍待真机验证。
 
-`C` · `STM32 HAL` · `CMSIS-RTOS2` · `I2C` · `SPI` · `UART` · `EXTI`
+[查看五任务架构](https://github.com/chenrongxu1010-web/stm32-environment-monitor/blob/main/docs/architecture.md) · [构建记录](https://github.com/chenrongxu1010-web/stm32-environment-monitor/blob/main/docs/build-record.md) · [SPI 调试档案](https://github.com/chenrongxu1010-web/stm32-environment-monitor/blob/main/docs/flash-diagnostics.md)
 
-<img src="assets/stm32-freertos-hardware.jpg" alt="STM32 环境监测终端实物：NUCLEO-F401RE、面包板、外设模块与 USB 逻辑分析仪联调接线" width="760">
+<details>
+<summary>展开实物接线与 SPI 波形</summary>
 
-*实际联调接线。项目仓库提供完整引脚表、源码、架构图和 SPI 波形记录。*
+**实物接线**
 
-### 实现与设计
+<img src="assets/stm32-freertos-hardware.jpg" alt="NUCLEO-F401RE、面包板、外设模块和 USB 逻辑分析仪的联调接线" width="580">
 
-| 关注点 | 我的实践 |
-| --- | --- |
-| 五任务与数据分发 | 采集、显示、报警、串口、按键分别由独立任务处理；通过三路独立消息队列分发温湿度数据，每路容量为 5，避免多个消费者争用同一条消息。 |
-| 资源保护与事件通知 | AHT20 与 OLED 共用 I2C，由 Mutex 保护；EXTI 回调消抖后释放二值信号量，ButtonTask 接收事件并切换报警使能。 |
-| 滞回报警与配置 | 任一测量值达到触发阈值即报警，两项都满足恢复条件才解除。封装 W25Q64 擦写及配置校验接口；当前默认使用 RAM 阈值，Flash 路径保持隔离。 |
-| 板级调试 | 使用 PulseView 采集与解码 SPI，结合 UART、JEDEC ID、状态寄存器和 HAL 返回值排查；保留历史接线问题与后续偶发异常的诊断记录。 |
-| 运行观测 | 监测五个任务的栈高水位及三路队列投递失败计数，保留消费者降速的队列压力测试程序和 Flash 只读捕获程序。 |
+**SPI 波形** · PulseView 解码显示 `9F` 命令与 `EF 40 17` 响应。
 
-**验证进展（2026-11-22）：** 正常、队列压力和 Flash 只读捕获三种模式均完成干净构建，0 errors / 0 warnings。构建结果、历史实机证据及待执行测试分别归档；Flash 擦写与掉电可靠性、CPU/Heap 专项验证和长时间稳定性仍需补齐实机记录。
+<img src="assets/spi-jedec-capture.jpg" alt="逻辑分析仪采集的 W25Q64 SPI 波形及 JEDEC ID 解码照片" width="580">
 
-[查看源码与使用说明 →](https://github.com/chenrongxu1010-web/stm32-environment-monitor) · [FreeRTOS 设计](https://github.com/chenrongxu1010-web/stm32-environment-monitor/blob/main/docs/freertos-design.md) · [测试记录](https://github.com/chenrongxu1010-web/stm32-environment-monitor/blob/main/docs/testing-record.md) · [Flash 调试档案](https://github.com/chenrongxu1010-web/stm32-environment-monitor/blob/main/docs/flash-diagnostics.md)
+</details>
 
-## 技术基础
+## [小禾校园搭子](https://github.com/chenrongxu1010-web/campus-assistant-prototype)
 
-| 方向 | 实践内容 |
-| --- | --- |
-| C 语言 | 使用指针、数组、结构体和位运算处理外设数据；组织多文件 C 工程，封装模块接口。 |
-| STM32 | 基于 STM32F401RE 和 HAL 配置 GPIO、UART、I2C、SPI、TIM 与 EXTI；使用 CubeMX、CubeIDE 和 ST-LINK 烧录、单步调试。 |
-| FreeRTOS | 使用 CMSIS-RTOS2 创建任务、配置优先级，应用 Queue / Mutex / Semaphore，监测任务栈与队列投递结果。 |
-| 板级调试 | USB 逻辑分析仪、PulseView、UART 日志、状态寄存器、HAL 返回值与万用表。 |
-| 开发工具 | WSL / Ubuntu、GCC 多文件编译、GDB 断点调试、Git 版本管理。 |
+已上线的校园服务微信小程序，提供课表管理、校园信息和美食查询。微信后台的 2026-11-01 快照记录了 **326 名累计用户**。
 
-## 小禾校园搭子 · 个人开发（AI 辅助）
+- 个人开发，负责需求拆解、真机验收与版本发布。借助 Codex 实现小程序和 FastAPI / MySQL 服务，参与云托管部署与提审。
+- 处理课程已保存但页面返回失败导致的重复新增。将写入和跳转拆成独立状态，让重试只执行跳转，并通过模拟器和回归测试检查新增与编辑。
 
-已发布的校园服务微信小程序，覆盖课表管理、校园信息与美食查询等场景。**2026-11-01 后台快照：累计用户 326。**
+[界面预览与工程案例](https://github.com/chenrongxu1010-web/campus-assistant-prototype#界面预览) · 微信搜索 **小禾校园搭子** 可体验已发布版本。
 
-`微信原生小程序` · `FastAPI` · `MySQL` · `Docker` · `微信云托管`
+## 开发与调试工具
 
-- **开发与交付：** 负责需求拆解、功能取舍、真机验收与版本发布；借助 Codex 分模块实现小程序和服务端，参与云托管部署与提审。
-- **异常修复：** 针对课表保存成功但返回失败后重复新增的问题，协同拆分保存与跳转状态，使重试只触发跳转，存储失败时保留输入。
-- **验证：** 通过模拟器与回归测试核对新增、编辑及错误恢复行为，项目展示页提供界面预览、工程案例和验证范围。
+STM32CubeMX、STM32CubeIDE、ST-LINK、PulseView、GCC、GDB、WSL / Ubuntu、Git。
 
-[查看产品与工程案例 →](https://github.com/chenrongxu1010-web/campus-assistant-prototype) · 微信搜索“小禾校园搭子”体验已发布版本。
-
-## 更多实践
-
-[自动化测试与日志分析工具](https://github.com/chenrongxu1010-web/auto-test-log-analyzer)：使用 Python / Shell 批量执行模拟任务、分析日志并生成报告，练习回归验证流程。
-
-校足球队成员，参加“川超”等省级赛事。
-
----
-
-欢迎交流 MCU / 嵌入式软件实习机会：**[Rongxu1126@foxmail.com](mailto:Rongxu1126@foxmail.com)**
+[自动化测试与日志分析工具](https://github.com/chenrongxu1010-web/auto-test-log-analyzer) · 用 Python / Shell 批量跑模拟任务并生成测试报告。
